@@ -1,9 +1,10 @@
-COMPOSE = docker compose --profile local
+COMPOSE = docker compose --profile local --profile publico
 
-.PHONY: help up down logs ps test eval modelos psql metricas sin-respuesta pendientes pendientes-csv reindexar reset-db up-eval
+.PHONY: help up up-backoffice down logs ps test eval modelos psql metricas sin-respuesta pendientes pendientes-csv reindexar reset-db up-eval
 
 help:
 	@echo "make up            Levanta todo (local, con Postgres de prueba cargado con britlab.sql)"
+	@echo "make up-backoffice Levanta solo lo que usa el backoffice (sin widget público ni puerto 8090)"
 	@echo "make down          Detiene los contenedores"
 	@echo "make logs          Logs de api y worker"
 	@echo "make test          Tests unitarios (sin red ni base)"
@@ -20,6 +21,13 @@ up:
 	@docker network inspect britlab_chatbot >/dev/null 2>&1 || docker network create britlab_chatbot
 	$(COMPOSE) up -d --build
 	@echo "\nListo: http://localhost:8090"
+
+up-backoffice:
+	@test -f .env || (echo "Falta .env: cp .env.example .env y completá GOOGLE_API_KEY" && exit 1)
+	@test -f britlab.sql || (echo "Falta britlab.sql (dump de la base del panel)" && exit 1)
+	@docker network inspect britlab_chatbot >/dev/null 2>&1 || docker network create britlab_chatbot
+	docker compose --profile local up -d --build
+	@echo "\nListo: el backoffice llega a la API por la red britlab_chatbot (sin puertos públicos)"
 
 down:
 	$(COMPOSE) down

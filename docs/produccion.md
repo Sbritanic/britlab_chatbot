@@ -95,3 +95,14 @@ docker network create britlab_chatbot          # una sola vez (en local lo hace 
   El nginx público siempre fuerza `origen=web` y no expone `/api/interno/`.
 - **Permisos**: ver el módulo requiere rol en **Web**. Marcar pendientes como revisados requiere
   Administrador en **Web** o **FAQ**, y crear la FAQ desde un pendiente requiere Administrador en **FAQ**.
+
+### Solo backoffice (sin widget público)
+
+Si el chat no se publica en el sitio web, en el servidor se levanta con:
+
+```
+make up-backoffice
+```
+
+No crea el contenedor `nginx` ni abre el puerto 8090: el panel llega a la API por la red
+`britlab_chatbot`. El Postgres del chatbot queda en `127.0.0.1:5435`, sin acceso desde afuera.

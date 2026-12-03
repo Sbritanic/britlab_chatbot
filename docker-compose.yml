@@ -1,7 +1,9 @@
 # Chatbot BritLab — MVP
 #
-# Contenedores permanentes: nginx · api · worker · redis
+# Contenedores permanentes: api · worker · redis (+ nginx con el perfil "publico")
 # "migrate" corre una vez al arrancar y termina.
+# "nginx" (perfil "publico") sirve el widget del sitio web. El backoffice no lo necesita:
+# llega a la API por la red interna "britlab_chatbot" (chatbot-api:8000).
 # "db" es SOLO para pruebas locales (perfil "local"): en producción el chatbot
 # se conecta al Postgres existente configurando DATABASE_URL y MIGRACION_DATABASE_URL.
 
@@ -29,7 +31,7 @@ services:
       CHATBOT_DB_PASSWORD: ${CHATBOT_DB_PASSWORD}
     restart: unless-stopped
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"   # solo accesible desde el propio servidor
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./db/init/00_roles_dump.sql:/docker-entrypoint-initdb.d/00_roles_dump.sql:ro
@@ -99,6 +101,7 @@ services:
         limits: { memory: 384m }
 
   nginx:
+    profiles: ["publico"]
     build: ./widget
     restart: unless-stopped
     ports:
