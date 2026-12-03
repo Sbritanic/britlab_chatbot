@@ -1,0 +1,120 @@
+# Chatbot BritLab — MVP
+#
+# Contenedores permanentes: nginx · api · worker · redis
+# "migrate" corre una vez al arrancar y termina.
+# "db" es SOLO para pruebas locales (perfil "local"): en producción el chatbot
+# se conecta al Postgres existente configurando DATABASE_URL y MIGRACION_DATABASE_URL.
+
+name: chatbot-britlab
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    redis:
+      condition: service_healthy
+
+services:
+  db:
+    profiles: ["local"]
+    image: pgvector/pgvector:pg15
+    networks:
+      default:
+      britlab_chatbot:
+        aliases: [chatbot-db]   # para que el panel local lea las métricas (en producción es la misma base)
+    environment:
+      POSTGRES_DB: britlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CHATBOT_DB_PASSWORD: ${CHATBOT_DB_PASSWORD}
+    restart: unless-stopped
+    ports:
+      - "5435:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init/00_roles_dump.sql:/docker-entrypoint-initdb.d/00_roles_dump.sql:ro
+      - ./britlab.sql:/docker-entrypoint-initdb.d/10_britlab.sql:ro
+      - ./db/propuesta_public.sql:/docker-entrypoint-initdb.d/20_propuesta_public.sql:ro
+      - ./db/init/30_datos_demo.sql:/docker-entrypoint-initdb.d/30_datos_demo.sql:ro
+      - ./db/init/40_rol_chatbot.sh:/docker-entrypoint-initdb.d/40_rol_chatbot.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d britlab"]
+      interval: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 512m }
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 128m }
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+
+  api:
+    <<: *backend
+    networks:
+      default:
+      britlab_chatbot:
+        aliases: [chatbot-api]   # el backoffice (Flask + nginx) llega por este nombre
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      retries: 5
+    deploy:
+      resources:
+        limits: { memory: 512m }
+
+  worker:
+    <<: *backend
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits: { memory: 384m }
+
+  nginx:
+    build: ./widget
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { memory: 64m }
+
+# Red compartida con el backoffice (flask-lab-api). Se crea una sola vez:
+#   docker network create britlab_chatbot     (lo hace `make up`)
+networks:
+  britlab_chatbot:
+    external: true
+
+volumes:
+  db_data:

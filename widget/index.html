@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chatbot BritLab — prueba local</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1f2933; background: #fff; }
+    code { background: #f1f4f8; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Chatbot BritLab — prueba local</h1>
+  <p>Abrí el asistente con el botón de abajo a la derecha. Ejemplos para probar:</p>
+  <ul>
+    <li>¿Tengo que ir en ayunas para el PSA?</li>
+    <li>¿Qué preparación lleva la alfa feto proteína?</li>
+    <li>¿Abren el sábado? ¿Y el 8 de diciembre?</li>
+    <li>¿Cómo retiro mis resultados?</li>
+    <li>¿Qué es la diabetes? <em>(fuera de alcance)</em></li>
+  </ul>
+  <p>Para insertarlo en el sitio real alcanza con:</p>
+  <pre><code>&lt;script src="https://SERVIDOR/chatbot-widget.js" defer&gt;&lt;/script&gt;
+&lt;britlab-chatbot api-url="https://SERVIDOR/api"&gt;&lt;/britlab-chatbot&gt;</code></pre>
+
+  <script src="/chatbot-widget.js" defer></script>
+  <britlab-chatbot api-url="/api"></britlab-chatbot>
+</body>
+</html>
