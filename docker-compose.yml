@@ -29,8 +29,8 @@ services:
         aliases: [chatbot-db]   # para que el panel local lea las métricas (en producción es la misma base)
     environment:
       POSTGRES_DB: britlab
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      CHATBOT_DB_PASSWORD: ${CHATBOT_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      CHATBOT_DB_PASSWORD: ${CHATBOT_DB_PASSWORD:-}
     restart: unless-stopped
     ports:
       - "127.0.0.1:5435:5432"   # solo accesible desde el propio servidor
