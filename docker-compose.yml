@@ -13,6 +13,8 @@ x-backend: &backend
   build: ./backend
   env_file: .env
   restart: unless-stopped
+  # En producción la base es la del panel (postgres_prod), que está en la red compartida.
+  networks: [default, britlab_chatbot]
   depends_on:
     redis:
       condition: service_healthy

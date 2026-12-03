@@ -1,10 +1,10 @@
 COMPOSE = docker compose --profile local --profile publico
 
-.PHONY: help up up-backoffice down logs ps test eval modelos psql metricas sin-respuesta pendientes pendientes-csv reindexar reset-db up-eval
+.PHONY: help up up-produccion down logs ps test eval modelos psql metricas sin-respuesta pendientes pendientes-csv reindexar reset-db up-eval
 
 help:
 	@echo "make up            Levanta todo (local, con Postgres de prueba cargado con britlab.sql)"
-	@echo "make up-backoffice Levanta solo lo que usa el backoffice (sin widget público ni puerto 8090)"
+	@echo "make up-produccion Servidor: usa la base del panel (postgres_prod), sin widget público ni puertos"
 	@echo "make down          Detiene los contenedores"
 	@echo "make logs          Logs de api y worker"
 	@echo "make test          Tests unitarios (sin red ni base)"
@@ -22,12 +22,12 @@ up:
 	$(COMPOSE) up -d --build
 	@echo "\nListo: http://localhost:8090"
 
-up-backoffice:
-	@test -f .env || (echo "Falta .env: cp .env.example .env y completá GOOGLE_API_KEY" && exit 1)
-	@test -f britlab.sql || (echo "Falta britlab.sql (dump de la base del panel)" && exit 1)
+up-produccion:
+	@test -f .env || (echo "Falta .env (ver docs/produccion.md)" && exit 1)
+	@grep -q '@postgres_prod:' .env || (echo "DATABASE_URL y MIGRACION_DATABASE_URL tienen que apuntar a postgres_prod (ver docs/produccion.md)" && exit 1)
 	@docker network inspect britlab_chatbot >/dev/null 2>&1 || docker network create britlab_chatbot
-	docker compose --profile local up -d --build
-	@echo "\nListo: el backoffice llega a la API por la red britlab_chatbot (sin puertos públicos)"
+	docker compose up -d --build
+	@echo "\nListo: api, worker y redis usando la base del panel (postgres_prod). Sin puertos públicos."
 
 down:
 	$(COMPOSE) down
