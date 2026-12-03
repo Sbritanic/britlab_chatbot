@@ -99,8 +99,12 @@ async def al_iniciar(ctx) -> None:
 
 
 async def al_terminar(ctx) -> None:
-    ctx["listener"].cancel()
-    await ctx["pool"].close()
+    # Si al_iniciar falló (p. ej. no pudo conectarse a la base), estas claves no existen:
+    # no hay que tapar el error original con un KeyError.
+    if listener := ctx.get("listener"):
+        listener.cancel()
+    if pool := ctx.get("pool"):
+        await pool.close()
 
 
 class WorkerSettings:
