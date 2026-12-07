@@ -1,6 +1,6 @@
 """Acceso a datos del chatbot. Solo lee las vistas chatbot.v_* y escribe en chatbot.*"""
 from dataclasses import dataclass, field
-from datetime import date, time, timedelta
+from datetime import date, time
 
 import asyncpg
 
@@ -131,14 +131,19 @@ class Repositorio:
         filas = await self.pool.fetch("SELECT * FROM chatbot.v_faq WHERE id = ANY($1)", ids)
         return [fila_a_faq(f) for f in filas]
 
-    async def sedes_y_horarios(self, desde: date, dias: int = 14) -> list[Sede]:
+    async def sedes_y_horarios(self, desde: date) -> list[Sede]:
+        """Trae TODAS las excepciones desde 'desde' en adelante, sin tope: son
+        pocas filas (feriados/días especiales) y la IA tiene que poder avisar
+        de un feriado lejano igual que uno próximo (a diferencia de la web,
+        que sí acota lo que publica según "días de anticipación", ver
+        sede.dias_anticipacion_publicacion -- eso es sólo para la web)."""
         async with self.pool.acquire() as conn:
             sedes = await conn.fetch("SELECT * FROM chatbot.v_sede ORDER BY nombre")
             horarios = await conn.fetch(
                 "SELECT * FROM chatbot.v_sede_horario ORDER BY sede_id, servicio, dia_semana, desde")
             excepciones = await conn.fetch(
-                "SELECT * FROM chatbot.v_sede_excepcion WHERE fecha BETWEEN $1 AND $2 ORDER BY fecha",
-                desde, desde + timedelta(days=dias))
+                "SELECT * FROM chatbot.v_sede_excepcion WHERE coalesce(fecha_hasta, fecha) >= $1 ORDER BY fecha",
+                desde)
 
         resultado = []
         for s in sedes:
@@ -151,9 +156,20 @@ class Repositorio:
                     sede.horarios.setdefault(SERVICIOS[h["servicio"]], []).append(franja)
             for x in excepciones:
                 if x["sede_id"] in (None, s["id"]):
-                    detalle = "cerrado" if x["cerrado"] else f"horario especial {_hora(x['desde'])}–{_hora(x['hasta'])}"
+                    # cerrado=False y desde/hasta NULL ("horario habitual"): sólo
+                    # leyenda informativa, no cierra ni cambia el horario (ver
+                    # chk sede_excepcion_check, relajado en migracion_horarios_ajuste.sql).
+                    if x["cerrado"]:
+                        detalle = "cerrado"
+                    elif x["desde"] is not None:
+                        detalle = f"horario especial {_hora(x['desde'])}–{_hora(x['hasta'])}"
+                    else:
+                        detalle = "horario habitual"
                     motivo = f" ({x['motivo']})" if x["motivo"] else ""
-                    sede.dias_especiales.append(f"{x['fecha'].isoformat()}: {detalle}{motivo}")
+                    periodo = x["fecha"].isoformat()
+                    if x["fecha_hasta"] and x["fecha_hasta"] != x["fecha"]:
+                        periodo += f" al {x['fecha_hasta'].isoformat()}"
+                    sede.dias_especiales.append(f"{periodo}: {detalle}{motivo}")
             resultado.append(sede)
         return resultado
 
